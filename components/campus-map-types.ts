@@ -1,15 +1,11 @@
-export type CampusBuilding = {
-  id: string
-  name: string
-  abbreviation?: string | null
-  lat: number
-  lng: number
-}
+import type { CampusPOI, POICategory } from '../lib/campus-data'
 
 export type CampusMapProps = {
   centerLat: number
   centerLng: number
   zoom?: number
-  buildings?: CampusBuilding[]
-  onBuildingPress?: (building: CampusBuilding) => void
+  buildings?: CampusPOI[]
+  onBuildingPress?: (poi: CampusPOI) => void
 }
+
+export type { CampusPOI, POICategory }

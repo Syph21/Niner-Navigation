@@ -4,67 +4,88 @@ import { useSegments, useRouter } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { Stack } from 'expo-router'
 import { useSupabase } from '../lib/supabase-context'
+import { useAuthStore } from '../lib/auth-store'
 
 export default function RootLayout() {
   const router = useRouter()
+  const { supabase } = useSupabase()
+  const { setUser, setHydrated, isHydrated, isAuthenticated, mode } = useAuthStore()
   const [isReady, setIsReady] = useState(false)
-  const [session, setSession] = useState(null)
   const segments = useSegments()
 
+  // -------------------------------------------------------------------------
+  // Hydration: check persisted session on mount
+  // -------------------------------------------------------------------------
   useEffect(() => {
     ;(async () => {
       await SplashScreen.preventAutoHideAsync()
 
-      const { supabase } = await import('../lib/supabase/client')
-      const { data } = await supabase.auth.getSession()
-      setSession(data?.session)
+      try {
+        const { data } = await supabase.auth.getSession()
+        if (data?.session) {
+          setUser({
+            id: data.session.user.id,
+            email: data.session.user.email ?? null,
+          })
+        }
+      } catch (e) {
+        // No persisted session – that's fine
+      }
 
       const {
         data: { subscription },
       } = supabase.auth.onAuthStateChange((event, newSession) => {
-        setSession(newSession)
+        if (newSession) {
+          setUser({
+            id: newSession.user.id,
+            email: newSession.user.email ?? null,
+          })
+        } else if (event === 'SIGNED_OUT') {
+          setUser(null)
+        }
       })
 
-      const delay = setTimeout(() => {
-        setIsReady(true)
-        SplashScreen.hideAsync().catch(() => {})
-      }, 500)
+      setHydrated()
+      setIsReady(true)
+      SplashScreen.hideAsync().catch(() => {})
 
       return () => {
-        clearTimeout(delay)
         subscription.unsubscribe()
       }
     })()
-  }, [router])
+  }, [supabase, setUser, setHydrated])
 
+  // -------------------------------------------------------------------------
+  // Route guard: redirect only after hydration is complete
+  // -------------------------------------------------------------------------
   useEffect(() => {
-    if (!isReady) return
+    if (!isHydrated) return
 
     const segment = Array.isArray(segments) ? segments[0] : segments
+    const isAuthRoute = segment === 'login' || segment === 'index'
+    const isTabRoute = segment?.startsWith('(tabs)') ?? false
 
-    if (session) {
-      if (segment === 'login') {
+    if (isAuthenticated) {
+      // Authenticated users should not land on login/index
+      if (isAuthRoute) {
         router.replace('/(tabs)/map')
       }
     } else {
-      if (
-        segment !== 'login' &&
-        segment !== 'index' &&
-        !segment.startsWith('(tabs)')
-      ) {
+      // Unauthenticated users can only access login/index
+      if (!isAuthRoute && !isTabRoute) {
         router.replace('/login')
       }
     }
-  }, [isReady, session, router, segments])
+  }, [isHydrated, isAuthenticated, router, segments])
 
-  if (!isReady) {
+  // -------------------------------------------------------------------------
+  // Render
+  // -------------------------------------------------------------------------
+  if (!isHydrated) {
     return (
       <>
         <StatusBar style="dark" />
-        <Stack
-          screenOptions={{ headerShown: false }}
-          id="root"
-        >
+        <Stack screenOptions={{ headerShown: false }} id="root">
           <Stack.Screen name="index" />
           <Stack.Screen name="login" />
           <Stack.Screen name="(tabs)" />

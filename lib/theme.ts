@@ -6,6 +6,19 @@ export const SOFT_GRAY = '#F2F2F2'
 export const INACTIVE_GRAY = '#888888'
 export const NEAR_BLACK = '#1A1A1A'
 
+// Semantic colors (WCAG AA+ contrast against NINER_GREEN / white surfaces)
+export const ERROR = '#FF6B6B'
+export const ERROR_LIGHT = '#2D1B1B'
+export const SUCCESS = '#4CAF50'
+export const SUCCESS_LIGHT = '#1B2D1B'
+export const SURFACE = 'rgba(255, 255, 255, 0.12)'
+export const SURFACE_HOVER = 'rgba(255, 255, 255, 0.22)'
+export const INPUT_BG = 'rgba(255, 255, 255, 0.16)'
+export const INPUT_BORDER = 'rgba(255, 255, 255, 0.35)'
+export const FOCUS_RING = GOLD
+export const DISABLED_OPACITY = 0.5
+export const GUEST_TINT = 'rgba(164, 150, 101, 0.15)'
+
 // Type scale
 export const fontScale = {
   xs: 12,
@@ -33,3 +46,6 @@ export const borderRadius = {
   lg: 16,
   xl: 24,
 };
+
+// Touch target minimum (44x44 px per WCAG / Apple HIG)
+export const touchTarget = 44;

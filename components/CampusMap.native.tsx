@@ -1,61 +1,87 @@
-import MapView, { Marker } from '../components/Map';
-import Callout from 'react-native-maps';
-import { StyleSheet, View, Text } from 'react-native'
-import { NINER_GREEN, GOLD, WHITE, SOFT_GRAY, NEAR_BLACK } from '../lib/theme'
+import MapView, { Marker } from '../components/Map'
+import React, { useRef } from 'react'
+import { StyleSheet, Text, Platform } from 'react-native'
+import { NINER_GREEN, GOLD, WHITE, NEAR_BLACK, SOFT_GRAY, INACTIVE_GRAY } from '../lib/theme'
+import { ALL_CAMPUS_POIS, POI_CATEGORIES, POICategory } from '../lib/campus-data'
+import { useMapStore } from '../lib/map-store'
 
-// iOS/MAC marker image URL - will use default pin for now
-// On Android, we can customize the pin color
+// Category icon text for native markers
+const CATEGORY_ICONS: Record<POICategory, string> = {
+  dining: '🍽️',
+  parking: '🅿️',
+  bus: '🚌',
+  bluelight: '📞',
+  study: '📚',
+  restroom: '🚻',
+  ev: '🔌',
+  bike: '🚲',
+}
 
 export default function CampusMapNative({
   centerLat,
   centerLng,
-  zoom = 15,
-  buildings = [],
+  zoom = 16,
   onBuildingPress,
 }: {
   centerLat: number
   centerLng: number
   zoom?: number
-  buildings: any[]
-  onBuildingPress?: (building: any) => void
+  onBuildingPress?: (poi: any) => void
 }) {
+  const { visibleCategories, selectedPoi, setSelectedPoi, fitToPoi } = useMapStore()
+
+  // Filter POIs by visible categories
+  const visiblePois = ALL_CAMPUS_POIS.filter((poi) => visibleCategories[poi.category])
+
   // Calculate region delta from zoom level for initialRegion
-  // Higher zoom = smaller delta = more zoomed in
-  const latitudeDelta = 360 / Math.pow(2, zoom / 2);
-  const longitudeDelta = latitudeDelta / Math.cos((centerLat * Math.PI) / 180);
+  const latitudeDelta = 360 / Math.pow(2, zoom / 2.5)
+  const longitudeDelta = latitudeDelta / Math.cos((centerLat * Math.PI) / 180)
+
+  // Auto-fit to selected POI
+  const selectedPoiRef = useRef(selectedPoi)
+  if (selectedPoi && (!selectedPoiRef.current || selectedPoiRef.current.id !== selectedPoi.id)) {
+    fitToPoi(selectedPoi)
+    selectedPoiRef.current = selectedPoi
+  }
+
+  const handleMarkerPress = (poi: typeof ALL_CAMPUS_POIS[number]) => {
+    setSelectedPoi(poi)
+    onBuildingPress?.(poi)
+  }
 
   return (
     <MapView
       style={styles.map}
-      initialRegion={{ latitude: centerLat, longitude: centerLng, latitudeDelta, longitudeDelta }}
+      initialRegion={{
+        latitude: centerLat,
+        longitude: centerLng,
+        latitudeDelta,
+        longitudeDelta,
+      }}
       loadingEnabled={true}
       mapType="standard"
+      showsUserLocation={true}
+      followsUserLocation={false}
     >
-      {buildings.map((building) => {
-        const { lat, lng, name, abbreviation } = building
+      {visiblePois.map((poi) => {
+        const isSelected = selectedPoi?.id === poi.id
         return (
           <Marker
-            key={building.id}
-            coordinate={{ latitude: lat, longitude: lng }}
-            pinColor="green"
-          >
-            <Callout>
-              <View style={styles.calloutStyle}>
-                <Text style={styles.calloutTextStyle}>{name}</Text>
-                {abbreviation && (
-                  <Text style={styles.calloutAbbreviationStyle}>{abbreviation}</Text>
-                )}
-              </View>
-            </Callout>
-          </Marker>
+            key={poi.id}
+            coordinate={{ latitude: poi.lat, longitude: poi.lng }}
+            title={poi.name}
+            description={poi.details || poi.category}
+            pinColor={isSelected ? NINER_GREEN : POI_CATEGORIES[poi.category].color}
+            onPress={() => handleMarkerPress(poi)}
+          />
         )
       })}
 
-      {/* Center marker - blue dot representation */}
+      {/* Center marker - current location */}
       <Marker
         coordinate={{ latitude: centerLat, longitude: centerLng }}
-        title="Current Location"
-        description="You are here"
+        title="Campus Center"
+        description="UNC Charlotte"
         pinColor="blue"
       />
     </MapView>
@@ -70,24 +96,15 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
   },
-  calloutStyle: {
-    backgroundColor: WHITE,
-    borderRadius: 8,
-    padding: 12,
-    marginVertical: 4,
-    alignItems: 'center',
-    width: '80%',
-  },
-  calloutTextStyle: {
+  calloutTitle: {
     color: NEAR_BLACK,
     fontSize: 14,
-    marginBottom: 4,
-    textAlign: 'center',
+    fontWeight: '700',
   },
-  calloutAbbreviationStyle: {
+  calloutAbbrev: {
     color: GOLD,
     fontSize: 12,
-    fontStyle: 'italic',
-    textAlign: 'center',
+    fontWeight: '600',
+    marginTop: 2,
   },
 })
